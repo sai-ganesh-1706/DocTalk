@@ -1,0 +1,78 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+model User {
+  id        String     @id @default(cuid())
+  githubId  String     @unique @map("github_id")
+  email     String?    @unique
+  name      String?
+  avatarUrl String?    @map("avatar_url")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  documents Document[]
+
+  @@map("users")
+}
+
+model Document {
+  id        String         @id @default(cuid())
+  userId    String         @map("user_id")
+  title     String
+  fileName  String         @map("file_name")
+  fileUrl   String         @map("file_url")
+  status    DocumentStatus @default(PROCESSING)
+  pageCount Int?           @map("page_count")
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+  messages  ChatMessage[]
+  chunks    Chunk[]
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("documents")
+}
+
+model Chunk {
+  id         String                @id @default(cuid())
+  documentId String                @map("document_id")
+  content    String
+  chunkIndex Int                   @map("chunk_index")
+  embedding  Unsupported("vector")
+  createdAt  DateTime              @default(now()) @map("created_at")
+  document   Document              @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([documentId, chunkIndex])
+  @@map("chunks")
+}
+
+model ChatMessage {
+  id         String      @id @default(cuid())
+  documentId String      @map("document_id")
+  role       MessageRole
+  content    String
+  createdAt  DateTime    @default(now()) @map("created_at")
+  document   Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("chat_messages")
+}
+
+enum DocumentStatus {
+  PROCESSING
+  READY
+  ERROR
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
